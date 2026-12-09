@@ -40,6 +40,7 @@ def test_package_preserves_all_curator_entries_and_configuration(tmp_path):
         assert f"/stashui-preview/{archive.name}\n" in text
     with zipfile.ZipFile(archive) as package:
         assert package.testzip() is None
+        assert package.read("duplicate_import.py") == b"duplicate_import.py"
         assert set(package.namelist()) == {*source.FILES, "config.example.toml", "INSTALL.md"}
     # Running the companion publisher again neither duplicates entries nor changes bytes.
     source.build(tmp_path / "checkout", output, "thef4tdaddy/stash-curator")

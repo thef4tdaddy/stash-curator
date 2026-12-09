@@ -8,10 +8,10 @@ import re
 import zipfile
 from pathlib import Path
 
-REVISION = "6ab180faf691de15d8670c68d5148fe75cc2c87a"
-VERSION = "1.1-" + REVISION[:7]
-DATE = "2026-11-21 20:07:28"
-FILES = ("whisparr-sync.py", "whisparr-sync.yml", "config.py", "requirements.txt")
+REVISION = "6a78d4012fac084443e45b03b07b91cb5452178f"
+VERSION = "1.4-" + REVISION[:7]
+DATE = "2026-12-09 23:36:38"
+FILES = ("whisparr-sync.py", "whisparr-sync.yml", "config.py", "requirements.txt", "duplicate_import.py")
 
 
 def extend_source(text: str, entry: str) -> str:
@@ -41,7 +41,9 @@ def build(source: Path, output: Path, repository: str) -> Path:
         "Whisparr handles moving and renaming. Existing Whisparr notifications update "
         "Stash. Requires one attached source file per scene; existing Whisparr files "
         "are retained. Exact Whisparr 3.6.6.1943 live compatibility is unverified; "
-        "test one scene before bulk use. Preserve state/ across updates.\n"
+        "test one scene before bulk use. Preserve state/ across updates.\n\n"
+        "Local duplicate review requires SmutWorks Core 0.3.0 before enabling duplicate reporting. "
+        "See the source README for setup.\n"
     ).encode()
     indexes = sorted(output.glob("index*.yml"))
     if not indexes:
