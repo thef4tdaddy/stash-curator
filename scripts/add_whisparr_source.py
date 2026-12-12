@@ -1,16 +1,15 @@
-"""Package the pinned Whisparr Sync checkout and extend preview source indexes."""
+"""Package the Whisparr Sync checkout and extend preview source indexes."""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import re
+import subprocess
 import zipfile
+from datetime import datetime, timezone
 from pathlib import Path
 
-REVISION = "6a78d4012fac084443e45b03b07b91cb5452178f"
-VERSION = "1.4-" + REVISION[:7]
-DATE = "2026-12-09 23:36:38"
 FILES = ("whisparr-sync.py", "whisparr-sync.yml", "config.py", "requirements.txt", "duplicate_import.py")
 
 
@@ -24,13 +23,24 @@ def extend_source(text: str, entry: str) -> str:
 
 
 def build(source: Path, output: Path, repository: str) -> Path:
+    revision, timestamp = subprocess.check_output(
+        ["git", "-C", str(source), "show", "-s", "--format=%H %ct", "HEAD"], text=True
+    ).split()
+    date = datetime.fromtimestamp(int(timestamp), timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     plugin = source / "plugins" / "whisparr-sync"
     # Read every required file before modifying an index or emitting an archive.
-    contents = {name: (plugin / name).read_bytes() for name in FILES}
+    module_names = {path.name for path in plugin.glob("*.py") if path.is_file()}
+    package_files = set(FILES) | module_names
+    contents = {name: (plugin / name).read_bytes() for name in package_files}
+    manifest = contents["whisparr-sync.yml"].decode()
+    version_line = re.search(r"(?m)^version:[ \t]*(\d+(?:\.\d+)+)[ \t]*$", manifest)
+    if not version_line:
+        raise ValueError("Whisparr Sync manifest must declare a numeric version")
+    version = f"{version_line[1]}-{revision[:7]}"
     contents["config.example.toml"] = (plugin / "config.toml").read_bytes()
     contents["INSTALL.md"] = (
         "# Whisparr Sync preview\n\n"
-        f"Source: https://github.com/thef4tdaddy/whisparr-sync/tree/{REVISION}\n\n"
+        f"Source: https://github.com/thef4tdaddy/whisparr-sync/tree/{revision}\n\n"
         "Requires Python 3.11+ on Linux/macOS and the packages in requirements.txt "
         "installed in Stash's Python environment. Stash does not install these for you.\n\n"
         "Configure the Whisparr URL/key, enable MOVE_FILES and WHISPARR_RENAME, "
@@ -56,13 +66,13 @@ def build(source: Path, output: Path, repository: str) -> Path:
             info.external_attr = 0o100644 << 16
             package.writestr(info, data)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    archive = archive.rename(output / f"whisparr-sync-{REVISION[:12]}-{digest[:12]}.zip")
+    archive = archive.rename(output / f"whisparr-sync-{revision[:12]}-{digest[:12]}.zip")
     url = f"https://github.com/{repository}/releases/download/stashui-preview/{archive.name}"
     entry = (
         "- id: whisparr-sync\n"
         "  name: Whisparr Sync\n"
-        f"  version: {VERSION}\n"
-        f"  date: {DATE}\n"
+        f"  version: {version}\n"
+        f"  date: {date}\n"
         f"  path: {url}\n"
         f"  sha256: {digest}\n"
         "  metadata:\n"
