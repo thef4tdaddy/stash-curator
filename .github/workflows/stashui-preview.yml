@@ -58,11 +58,11 @@ jobs:
               archive_path.rename(root / asset)
               index.write_text(text.replace('  path: ' + archive, '  path: ' + base + asset))
           PY
-      - name: Check out pinned Whisparr Sync package
+      - name: Check out Whisparr Sync main
         uses: actions/checkout@v6
         with:
           repository: thef4tdaddy/whisparr-sync
-          ref: 6a78d4012fac084443e45b03b07b91cb5452178f
+          ref: main
           path: companion-whisparr
           persist-credentials: false
       - name: Add Whisparr Sync to the same source

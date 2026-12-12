@@ -2,6 +2,7 @@
 
 import hashlib
 import importlib.util
+import subprocess
 import zipfile
 from pathlib import Path
 
@@ -19,6 +20,18 @@ def test_package_preserves_all_curator_entries_and_configuration(tmp_path):
     plugin.mkdir(parents=True)
     for name in (*source.FILES, "config.toml"):
         (plugin / name).write_text(name)
+    (plugin / "whisparr-sync.yml").write_text("name: Whisparr Sync\nversion: 1.5\n")
+    (plugin / "new_module.py").write_text("new companion module")
+    checkout = tmp_path / "checkout"
+    subprocess.run(["git", "init", "-b", "main", str(checkout)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(checkout), "add", "."], check=True)
+    subprocess.run(
+        ["git", "-C", str(checkout), "-c", "user.name=Package Test",
+         "-c", "user.email=test@example.test", "-c", "commit.gpgsign=false", "commit", "-m", "Plugin fixture"],
+        check=True,
+        capture_output=True,
+    )
+    revision = subprocess.check_output(["git", "-C", str(checkout), "rev-parse", "HEAD"], text=True).strip()
     (plugin / "state").mkdir()
     (plugin / "state" / "private.json").write_text("private checkpoint")
     output = tmp_path / "preview"
@@ -36,12 +49,14 @@ def test_package_preserves_all_curator_entries_and_configuration(tmp_path):
         assert text.startswith(original)
         assert text.count("- id: stash-curator\n") == 1
         assert text.count("- id: whisparr-sync\n") == 1
+        assert f"  version: 1.5-{revision[:7]}\n" in text
         assert f"  sha256: {digest}\n" in text
         assert f"/stashui-preview/{archive.name}\n" in text
     with zipfile.ZipFile(archive) as package:
         assert package.testzip() is None
         assert package.read("duplicate_import.py") == b"duplicate_import.py"
-        assert set(package.namelist()) == {*source.FILES, "config.example.toml", "INSTALL.md"}
+        assert package.read("new_module.py") == b"new companion module"
+        assert set(package.namelist()) == {*source.FILES, "new_module.py", "config.example.toml", "INSTALL.md"}
     # Running the companion publisher again neither duplicates entries nor changes bytes.
     source.build(tmp_path / "checkout", output, "thef4tdaddy/stash-curator")
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest
@@ -53,9 +68,9 @@ def test_refuse_source_without_curator():
         source.extend_source("- id: unrelated\n", "new entry\n")
 
 
-def test_workflows_pin_the_same_reviewed_plugin_commit():
+def test_workflows_use_the_same_plugin_branch_and_publish_serially():
     root = Path(__file__).parents[1]
     for workflow in ("stashui-preview.yml", "whisparr-source.yml"):
         text = (root / ".github" / "workflows" / workflow).read_text()
-        assert f"ref: {source.REVISION}" in text
+        assert "repository: thef4tdaddy/whisparr-sync\n          ref: main" in text
         assert "group: stashui-preview" in text
