@@ -66,6 +66,14 @@ use. The package includes `config.example.toml` and preserves an existing
 `config.toml`; keep its `state/` directory across updates. Multi-file scenes stop
 for review. Curator itself is unchanged by installing this separate plugin.
 
+Whisparr Sync plugin changes on its `main` branch trigger this fork's
+**Update custom plugins in preview source** workflow when
+`STASH_PUBLISH_DISPATCH_TOKEN` is configured in `thef4tdaddy/whisparr-sync`.
+Use a fine-grained token with **Actions: Read and write** on this repository
+only. The workflow publishes to the existing source, using the plugin
+manifest version and commit SHA. Use **Check for Updates** in Stash after
+publication. The custom-plugin workflow can also be run manually from `main`.
+
 The source also offers **FileMonitor (Custom Host)** with targeted file scans and
 optional Identify after a successful scan. It runs on the NAS host, outside Docker.
 Installing/updating the menu package does not update a separate host service;
